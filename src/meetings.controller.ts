@@ -4,66 +4,11 @@ import Logger from "./common/logger.js"
 
 import { arrayToUpper, toUpper } from "./utils/stringUtils.js"
 import { parsedQueryParams } from "./utils/queryParser.js"
-
 import { MeetingsOptions } from "./endpoint-options.types.js"
 import * as meetingsService from "./meetings.service.js"
+import { validateTemporalParams } from "./utils/validateTemporalParams.js"
 
-const parseIntOrDefault = (
-  raw: unknown,
-  fallback: number,
-  min: number,
-  max: number,
-): number => {
-  const s = Array.isArray(raw) ? raw[0] : raw // Duplicate query paramter comes as array, take first value
-  const n = typeof s === "string" ? Number.parseInt(s, 10) : NaN
-  if (!Number.isInteger(n) || n < min || n > max) return fallback
-  return n
-}
-
-const validateTemporalParams = (
-  queryParams: Partial<MeetingsOptions>,
-  rawLimit?: string | string[],
-) => {
-  if (queryParams.scheduled === false) {
-    return {
-      validatedStart: undefined,
-      validatedHours: undefined,
-      limit: parseIntOrDefault(rawLimit, 1000, 1, 1000),
-    }
-  }
-
-  const validatedStart = queryParams.start ?? new Date().toISOString()
-
-  const onlyStartDefined =
-    Object.keys(queryParams).filter((k) => queryParams[k as keyof MeetingsOptions] !== undefined)
-      .length === 1 && queryParams.start !== undefined
-
-  const allQueryParamsUndefined = Object.keys(queryParams).every(
-    (k) => queryParams[k as keyof MeetingsOptions] === undefined,
-  )
-
-  const noneDefined = allQueryParamsUndefined && rawLimit === undefined
-
-  const validatedHours =
-    typeof queryParams.hours === "number" && !isNaN(queryParams.hours)
-      ? queryParams.hours >= 1 && queryParams.hours <= 168
-        ? queryParams.hours
-        : 24
-      : (onlyStartDefined || noneDefined) && validatedStart
-      ? 1
-      : undefined
-  
-  const limit = parseIntOrDefault(
-    rawLimit,
-    [validatedStart, validatedHours].every((param) => param === undefined)
-      ? 300
-      : 1000,
-    1,
-    1000,
-  )
-
-  return { validatedStart, validatedHours, limit }
-}
+export { validateTemporalParams } from "./utils/validateTemporalParams.js"
 
 export const meetings = async (
   req: express.Request,
@@ -100,7 +45,7 @@ export const meetings = async (
 
   const { validatedStart, validatedHours, limit } = validateTemporalParams(
     queryParams,
-    req.query.limit as string | string[] | undefined,
+    req.query.limit as string | undefined,
   )
 
   if (validatedStart) {
